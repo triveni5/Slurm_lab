@@ -1,0 +1,14 @@
+route:
+  receiver: 'default'
+  group_by: ['alertname']
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: 'default'
+    # No real notification channel wired up in the lab -- add slack_configs /
+    # email_configs / webhook_configs here for a real deployment.
+    # Alerts are still visible in the Alertmanager UI at :9095 and in
+    # Grafana's alerting view even with an empty receiver.
+    webhook_configs: []

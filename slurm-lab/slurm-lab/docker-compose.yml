@@ -1,0 +1,233 @@
+version: "3.8"
+
+services:
+
+  # Generates the munge auth key exactly once, into a shared volume.
+  # Every other container waits for this to complete, then copies the
+  # key into its own /etc/munge. This is the container-world equivalent
+  # of generating one munge.key on the controller and scp'ing it to
+  # every real node in a bare-metal build.
+  munge-init:
+    build: .
+    entrypoint: ["/bin/bash", "-c"]
+    command: >
+      "if [ ! -f /etc/munge_shared/munge.key ]; then
+         dd if=/dev/urandom of=/etc/munge_shared/munge.key bs=1 count=1024 2>/dev/null &&
+         chmod 400 /etc/munge_shared/munge.key &&
+         echo 'Generated shared munge key.';
+       else
+         echo 'Munge key already exists, skipping.';
+       fi"
+    volumes:
+      - munge_key:/etc/munge_shared
+    networks:
+      - slurmnet
+
+  mysql:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: slurm_acct_db
+      MYSQL_USER: slurm
+      MYSQL_PASSWORD: slurmpass
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - slurmnet
+
+  slurmdbd:
+    build: .
+    hostname: slurmdbd
+    environment:
+      ROLE: dbd
+      DB_HOST: mysql
+      DB_USER: slurm
+      DB_PASS: slurmpass
+    volumes:
+      - ./conf/slurmdbd.conf:/etc/slurm/slurmdbd.conf:ro
+      - munge_key:/etc/munge_shared
+      - slurm_logs:/var/log/slurm
+    depends_on:
+      munge-init:
+        condition: service_completed_successfully
+      mysql:
+        condition: service_started
+    networks:
+      - slurmnet
+
+  slurmctld:
+    build: .
+    hostname: slurmctld
+    environment:
+      ROLE: controller
+    volumes:
+      - ./conf/slurm.conf:/etc/slurm/slurm.conf:ro
+      - ./conf/cgroup.conf:/etc/slurm/cgroup.conf:ro
+      - munge_key:/etc/munge_shared
+      - slurm_logs:/var/log/slurm
+      - slurm_state:/var/spool/slurmctld
+    depends_on:
+      munge-init:
+        condition: service_completed_successfully
+      slurmdbd:
+        condition: service_started
+    networks:
+      - slurmnet
+
+  c1:
+    build: .
+    hostname: c1
+    environment:
+      ROLE: compute
+    volumes:
+      - ./conf/slurm.conf:/etc/slurm/slurm.conf:ro
+      - ./conf/cgroup.conf:/etc/slurm/cgroup.conf:ro
+      - munge_key:/etc/munge_shared
+      - slurm_logs:/var/log/slurm
+    depends_on:
+      munge-init:
+        condition: service_completed_successfully
+      slurmctld:
+        condition: service_started
+    networks:
+      - slurmnet
+
+  c2:
+    build: .
+    hostname: c2
+    environment:
+      ROLE: compute
+    volumes:
+      - ./conf/slurm.conf:/etc/slurm/slurm.conf:ro
+      - ./conf/cgroup.conf:/etc/slurm/cgroup.conf:ro
+      - munge_key:/etc/munge_shared
+      - slurm_logs:/var/log/slurm
+    depends_on:
+      munge-init:
+        condition: service_completed_successfully
+      slurmctld:
+        condition: service_started
+    networks:
+      - slurmnet
+
+  # ---------- Observability additions ----------
+
+  node-exporter-slurmctld:
+    image: prom/node-exporter:latest
+    hostname: node-exporter-slurmctld
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+    networks:
+      - slurmnet
+
+  node-exporter-c1:
+    image: prom/node-exporter:latest
+    hostname: node-exporter-c1
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+    networks:
+      - slurmnet
+
+  node-exporter-c2:
+    image: prom/node-exporter:latest
+    hostname: node-exporter-c2
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+    networks:
+      - slurmnet
+
+  license-exporter:
+    build: ./exporters
+    hostname: license-exporter
+    environment:
+      ROLE: license_exporter
+    networks:
+      - slurmnet
+
+  gpu-sim-exporter:
+    build: ./exporters
+    hostname: gpu-sim-exporter
+    environment:
+      ROLE: gpu_sim_exporter
+    networks:
+      - slurmnet
+
+  prometheus:
+    image: prom/prometheus:latest
+    hostname: prometheus
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - slurmctld
+      - license-exporter
+      - gpu-sim-exporter
+    networks:
+      - slurmnet
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    hostname: alertmanager
+    volumes:
+      - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9095:9093"
+    networks:
+      - slurmnet
+
+  grafana:
+    image: grafana/grafana:latest
+    hostname: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./observability/grafana/dashboards:/etc/grafana/provisioning/dashboards/files:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - slurmnet
+
+networks:
+  slurmnet:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  munge_key:
+  slurm_logs:
+  slurm_state:
+  grafana_data:
+  prometheus_data:
+

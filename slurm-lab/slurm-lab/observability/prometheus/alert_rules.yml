@@ -1,0 +1,87 @@
+groups:
+
+  - name: node_alerts
+    rules:
+      - alert: NodeHighCPU
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} CPU >90% for 5m"
+
+      - alert: NodeLowDisk
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 0.10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node {{ $labels.instance }} filesystem {{ $labels.mountpoint }} below 10% free"
+
+  - name: slurm_alerts
+    rules:
+      - alert: SlurmQueueBacklog
+        expr: slurm_queue_pending_jobs > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slurm queue has {{ $value }} pending jobs for 10m+ -- capacity or license bottleneck likely"
+
+      - alert: SlurmNodeDown
+        expr: slurm_nodes_total{state=~"down|drain"} > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value }} Slurm node(s) in down/drain state"
+
+      - alert: SlurmExporterScrapeFailing
+        expr: increase(slurm_exporter_scrape_errors_total[10m]) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "slurm_exporter is failing to poll sinfo/squeue -- check controller health"
+
+  - name: license_alerts
+    rules:
+      - alert: LicensePoolNearExhaustion
+        expr: (license_seats_used / license_seats_total) > 0.90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "License feature {{ $labels.feature }} above 90% utilization for 10m -- jobs will start queueing on license, not compute"
+
+      - alert: LicensePoolExhausted
+        expr: license_seats_used >= license_seats_total
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "License feature {{ $labels.feature }} fully exhausted"
+
+  - name: gpu_alerts
+    rules:
+      - alert: GPUHighTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.node }} above 85C for 5m"
+
+      - alert: GPUXidErrors
+        expr: increase(DCGM_FI_DEV_XID_ERRORS[15m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.node }} reported new XID error(s) -- possible hardware fault, drain the node"
+
+      - alert: GPUMemoryPressure
+        expr: (DCGM_FI_DEV_FB_USED / DCGM_FI_DEV_FB_TOTAL) > 0.95
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.node }} framebuffer memory above 95%"

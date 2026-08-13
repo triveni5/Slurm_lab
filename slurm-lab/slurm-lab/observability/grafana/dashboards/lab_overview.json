@@ -1,0 +1,99 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "title": "Node CPU Usage (%)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_lab" },
+      "targets": [
+        {
+          "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+          "legendFormat": "{{instance}}"
+        }
+      ]
+    },
+    {
+      "title": "Slurm: Nodes by State",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_lab" },
+      "targets": [
+        { "expr": "slurm_nodes_total", "legendFormat": "{{state}}" }
+      ]
+    },
+    {
+      "title": "Slurm: Jobs by State",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_lab" },
+      "targets": [
+        { "expr": "slurm_jobs_total", "legendFormat": "{{state}}" }
+      ]
+    },
+    {
+      "title": "Pending Job Queue Depth",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_lab" },
+      "targets": [
+        { "expr": "slurm_queue_pending_jobs", "legendFormat": "pending" }
+      ]
+    },
+    {
+      "title": "License Seats Used vs Total (SIMULATED)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_lab" },
+      "targets": [
+        { "expr": "license_seats_used", "legendFormat": "{{feature}} used" },
+        { "expr": "license_seats_total", "legendFormat": "{{feature}} total" }
+      ]
+    },
+    {
+      "title": "GPU Utilization % (SIMULATED - no real GPU)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_lab" },
+      "targets": [
+        { "expr": "DCGM_FI_DEV_GPU_UTIL", "legendFormat": "gpu{{gpu}}" }
+      ]
+    },
+    {
+      "title": "GPU Temperature C (SIMULATED - no real GPU)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_lab" },
+      "targets": [
+        { "expr": "DCGM_FI_DEV_GPU_TEMP", "legendFormat": "gpu{{gpu}}" }
+      ]
+    },
+    {
+      "title": "GPU Memory Used / Total MiB (SIMULATED)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus_lab" },
+      "targets": [
+        { "expr": "DCGM_FI_DEV_FB_USED", "legendFormat": "used gpu{{gpu}}" },
+        { "expr": "DCGM_FI_DEV_FB_TOTAL", "legendFormat": "total gpu{{gpu}}" }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["slurm-lab"],
+  "templating": { "list": [] },
+  "time": { "from": "now-30m", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Slurm Lab - Cluster / Slurm / License / GPU Overview",
+  "uid": "slurm-lab-overview",
+  "version": 1,
+  "weekStart": ""
+}

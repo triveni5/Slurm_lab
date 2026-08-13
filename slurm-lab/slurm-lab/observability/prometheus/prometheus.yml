@@ -1,0 +1,47 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+
+  # Node-level health: CPU, memory, disk, network -- on controller + both compute nodes
+  - job_name: 'nodes'
+    static_configs:
+      - targets:
+          - 'node-exporter-slurmctld:9100'
+          - 'node-exporter-c1:9100'
+          - 'node-exporter-c2:9100'
+        labels:
+          layer: 'infra'
+
+  # Slurm scheduler metrics: queue depth, node states, partition CPU allocation
+  - job_name: 'slurm'
+    static_configs:
+      - targets: ['slurmctld:9092']
+        labels:
+          layer: 'scheduler'
+
+  # License usage -- SIMULATED in this lab, same metric shape as a real
+  # FlexLM/RLM exporter
+  - job_name: 'licenses'
+    static_configs:
+      - targets: ['license-exporter:9093']
+        labels:
+          layer: 'licensing'
+
+  # GPU metrics -- SIMULATED in this lab (no real GPU present). Swap this
+  # target for a real dcgm-exporter:9400 endpoint once you have GPU hosts.
+  - job_name: 'gpu'
+    static_configs:
+      - targets: ['gpu-sim-exporter:9094']
+        labels:
+          layer: 'gpu'
+          simulated: 'true'
