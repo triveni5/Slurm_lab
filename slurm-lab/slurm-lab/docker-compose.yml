@@ -44,7 +44,7 @@ services:
       DB_USER: slurm
       DB_PASS: slurmpass
     volumes:
-      - ./conf/slurmdbd.conf:/etc/slurm/slurmdbd.conf:ro
+      - ./conf/slurmdbd.conf:/etc/slurm/slurmdbd.conf.src:ro
       - munge_key:/etc/munge_shared
       - slurm_logs:/var/log/slurm
     depends_on:
@@ -200,7 +200,7 @@ services:
       - slurmnet
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:11.3.1
     hostname: grafana
     environment:
       GF_SECURITY_ADMIN_USER: admin
@@ -211,7 +211,7 @@ services:
       - grafana_data:/var/lib/grafana
       - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
-      - ./observability/grafana/dashboards:/etc/grafana/provisioning/dashboards/files:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - "3000:3000"
     depends_on:

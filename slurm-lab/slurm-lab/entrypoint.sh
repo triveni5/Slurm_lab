@@ -30,6 +30,9 @@ case "$ROLE" in
     until mysqladmin ping -h "$DB_HOST" -u"$DB_USER" -p"$DB_PASS" --silent; do
       sleep 2
     done
+    cp /etc/slurm/slurmdbd.conf.src /etc/slurm/slurmdbd.conf
+    chown slurm:slurm /etc/slurm/slurmdbd.conf
+    chmod 600 /etc/slurm/slurmdbd.conf
     echo "Starting slurmdbd (accounting)..."
     exec gosu slurm /usr/sbin/slurmdbd -D
     ;;

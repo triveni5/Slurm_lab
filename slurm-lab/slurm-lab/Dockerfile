@@ -11,14 +11,16 @@ RUN apt-get update && apt-get install -y \
     vim less net-tools iputils-ping \
     supervisor \
     && rm -rf /var/lib/apt/lists/* \
-    && pip3 install --no-cache-dir --break-system-packages prometheus_client==0.20.0
+    && pip3 install --no-cache-dir prometheus_client==0.20.0
 
 COPY exporters/slurm_exporter.py /usr/local/bin/slurm_exporter.py
 RUN chmod +x /usr/local/bin/slurm_exporter.py
 
 # Shared munge key and slurm configs get mounted in via docker-compose volumes
-RUN mkdir -p /var/spool/slurmctld /var/spool/slurmd /var/log/slurm \
-    && chown -R slurm:slurm /var/spool/slurmctld /var/spool/slurmd /var/log/slurm
+RUN mkdir -p /var/spool/slurmctld /var/spool/slurmd /var/log/slurm /run/munge \
+    && chown -R slurm:slurm /var/spool/slurmctld /var/spool/slurmd /var/log/slurm \
+    && chown munge:munge /run/munge \
+    && chmod 0755 /run/munge
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
